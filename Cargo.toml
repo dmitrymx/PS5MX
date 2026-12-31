@@ -1,6 +1,6 @@
 [package]
 name = "ps5mx"
-version = "0.4.3"
+version = "0.4.4"
 edition = "2021"
 description = "PS5MX — PKG, FTP и nexHEN для PS5 в локальной сети (Windows)"
 authors = ["Максимов Д.А."]

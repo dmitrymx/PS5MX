@@ -102,6 +102,7 @@ struct Ps5MxApp {
     app_update_busy: bool,
     app_update: Option<Result<app_update::UpdateInfo, String>>,
     app_update_err: Option<String>,
+    app_update_auto_check: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -163,6 +164,7 @@ impl Default for Ps5MxApp {
             app_update_busy: false,
             app_update: None,
             app_update_err: None,
+            app_update_auto_check: false,
         }
     }
 }
@@ -817,6 +819,10 @@ impl Ps5MxApp {
     }
 
     fn ui_about(&mut self, ui: &mut egui::Ui) {
+        if !self.app_update_auto_check {
+            self.app_update_auto_check = true;
+            self.spawn_app_update_check();
+        }
         ui.heading("PS5MX");
         ui.label(format!(
             "Версия {} — клиент nexHEN Package Installer для PlayStation 5 в локальной сети.",
@@ -824,9 +830,9 @@ impl Ps5MxApp {
         ));
         ui.label("Установка пакетов, очередь, FTP и диагностика. Совместим с API etaHEN/nexHEN (порт PKG по умолчанию 9090).");
         ui.separator();
-        ui.hyperlink_to("Репозиторий на GitHub", app_info::repo_url());
-        ui.hyperlink_to("Скачать релизы", app_info::releases_url());
-        ui.hyperlink_to("Автор @dmitrymx на GitHub", "https://github.com/dmitrymx");
+        ui.label("Исходники и релизы (твой GitHub):");
+        ui.hyperlink_to(app_info::repo_url(), app_info::repo_url());
+        ui.hyperlink_to("Скачать PS5MX.exe с GitHub Releases", app_info::releases_url());
         ui.horizontal(|ui| {
             if ui
                 .add_enabled(!self.app_update_busy, egui::Button::new("Проверить обновление"))
@@ -844,6 +850,10 @@ impl Ps5MxApp {
         }
         match &self.app_update {
             Some(Ok(info)) => {
+                ui.small(format!(
+                    "Версия в этой копии: {} · последний релиз на GitHub: {}",
+                    info.current, info.latest
+                ));
                 if info.has_update {
                     ui.colored_label(OK, format!("Доступна версия {}", info.latest));
                     if let Some(url) = &info.download_url {
