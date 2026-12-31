@@ -73,6 +73,48 @@ pub fn progress_bar(ui: &mut egui::Ui, frac: f32, label: &str) {
     });
 }
 
+pub fn primary_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> bool {
+    ui.add_enabled(
+        enabled,
+        egui::Button::new(
+            egui::RichText::new(label)
+                .strong()
+                .color(egui::Color32::from_rgb(10, 22, 32)),
+        )
+        .fill(ACCENT)
+        .min_size(egui::vec2(0., 38.)),
+    )
+    .clicked()
+}
+
+pub fn outline_button(ui: &mut egui::Ui, label: &str) -> bool {
+    let clicked = ui
+        .add(
+            egui::Button::new(egui::RichText::new(label).color(ACCENT))
+                .fill(SURFACE2)
+                .stroke(egui::Stroke::new(
+                    1.2_f32,
+                    egui::Color32::from_rgb(55, 80, 110),
+                ))
+                .min_size(egui::vec2(0., 34.)),
+        )
+        .clicked();
+    clicked
+}
+
+pub fn draw_logo(ui: &mut egui::Ui, size: f32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect, size * 0.28, ACCENT);
+    for i in 0..3 {
+        let o = rect.left_top() + egui::vec2(size * 0.2 + i as f32 * size * 0.19, size * 0.7);
+        painter.line_segment(
+            [o, o + egui::vec2(size * 0.19, -size * 0.38)],
+            (size * 0.08, SURFACE),
+        );
+    }
+}
+
 pub fn section_heading(ui: &mut egui::Ui, title: &str, subtitle: Option<&str>) {
     ui.vertical(|ui| {
         ui.label(egui::RichText::new(title).size(18.0).strong());

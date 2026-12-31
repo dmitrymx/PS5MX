@@ -33,7 +33,10 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
-use ui_theme::{progress_bar, section_heading, state_color, ERR, OK};
+use ui_theme::{
+    draw_logo, outline_button, primary_button, progress_bar, section_heading, state_color, ACCENT,
+    ERR, OK, SURFACE2,
+};
 
 enum BgMsg {
     AppUpdate(Result<app_update::UpdateInfo, String>),
@@ -823,72 +826,166 @@ impl Ps5MxApp {
             self.app_update_auto_check = true;
             self.spawn_app_update_check();
         }
-        ui.heading("PS5MX");
-        ui.label(format!(
-            "Версия {} — клиент nexHEN Package Installer для PlayStation 5 в локальной сети.",
-            env!("CARGO_PKG_VERSION")
-        ));
-        ui.label("Установка пакетов, очередь, FTP и диагностика. Совместим с API etaHEN/nexHEN (порт PKG по умолчанию 9090).");
-        ui.separator();
-        ui.label("Исходники и релизы (твой GitHub):");
-        ui.hyperlink_to(app_info::repo_url(), app_info::repo_url());
-        ui.hyperlink_to("Скачать PS5MX.exe с GitHub Releases", app_info::releases_url());
-        ui.horizontal(|ui| {
-            if ui
-                .add_enabled(!self.app_update_busy, egui::Button::new("Проверить обновление"))
-                .clicked()
-            {
-                self.spawn_app_update_check();
-            }
-            if self.app_update_busy {
-                ui.spinner();
-                ui.label("Запрос к GitHub…");
-            }
+        let t = ui.ctx().input(|i| i.time);
+        let card = |margin: f32| {
+            egui::Frame::new()
+                .fill(SURFACE2)
+                .corner_radius(12)
+                .inner_margin(margin)
+        };
+
+        card(18.).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                draw_logo(ui, 52.);
+                ui.add_space(14.);
+                ui.vertical(|ui| {
+                    ui.label(
+                        egui::RichText::new("PS5MX")
+                            .size(26.)
+                            .strong()
+                            .color(egui::Color32::WHITE),
+                    );
+                    let pulse = 0.85 + 0.15 * (t * 2.2).sin() as f32;
+                    ui.label(
+                        egui::RichText::new(format!("Версия {}", env!("CARGO_PKG_VERSION")))
+                            .size(15.)
+                            .color(ACCENT.gamma_multiply(pulse)),
+                    );
+                    ui.add_space(4.);
+                    ui.label(
+                        egui::RichText::new(
+                            "Клиент nexHEN Package Installer для PlayStation 5 в локальной сети",
+                        )
+                        .weak(),
+                    );
+                });
+            });
         });
-        if let Some(e) = &self.app_update_err {
-            ui.colored_label(ERR, e);
-        }
-        match &self.app_update {
-            Some(Ok(info)) => {
-                ui.small(format!(
-                    "Версия в этой копии: {} · последний релиз на GitHub: {}",
-                    info.current, info.latest
-                ));
-                if info.has_update {
-                    ui.colored_label(OK, format!("Доступна версия {}", info.latest));
-                    if let Some(url) = &info.download_url {
-                        if ui.button("Установить и перезапустить").clicked() {
-                            match app_update::apply(url) {
-                                Ok(()) => {}
-                                Err(e) => self.app_update_err = Some(e),
+        ui.add_space(12.);
+
+        card(16.).show(ui, |ui| {
+            section_heading(ui, "Возможности", None);
+            ui.label("• Очередь установки PKG, прогресс и история (API etaHEN / nexHEN, порт 9090 по умолчанию)");
+            ui.label("• FTP: две панели ПК ↔ консоль, перетаскивание файлов, безопасное удаление");
+            ui.label("• Вкладка «Обновления»: сверка ELF и читов с релизами на GitHub");
+            ui.label("• Диагностика портов, klog, библиотека .pkg на диске ПК");
+            ui.add_space(6.);
+            ui.label(
+                egui::RichText::new(
+                    "Одновременно выполняется одна активная передача PKG на консоль.",
+                )
+                .small()
+                .weak(),
+            );
+        });
+        ui.add_space(12.);
+
+        card(16.).show(ui, |ui| {
+            section_heading(
+                ui,
+                "Обновление программы",
+                Some("Сравнение с последним релизом на GitHub"),
+            );
+            ui.horizontal(|ui| {
+                if primary_button(ui, "Проверить обновления", !self.app_update_busy) {
+                    self.spawn_app_update_check();
+                }
+                if self.app_update_busy {
+                    ui.spinner();
+                    ui.label(egui::RichText::new("Проверка…").weak());
+                }
+            });
+            if let Some(e) = &self.app_update_err {
+                ui.colored_label(ERR, e);
+            }
+            match &self.app_update {
+                Some(Ok(info)) => {
+                    ui.add_space(4.);
+                    ui.horizontal(|ui| {
+                        ui.label(format!("Установлено: {}", info.current));
+                        ui.label("·");
+                        ui.label(format!("На GitHub: {}", info.latest));
+                    });
+                    if info.has_update {
+                        let glow = 0.9 + 0.1 * (t * 3.5).sin() as f32;
+                        ui.colored_label(
+                            OK.gamma_multiply(glow),
+                            format!("Доступна новая версия {}", info.latest),
+                        );
+                        if let Some(url) = &info.download_url {
+                            if primary_button(ui, "Обновить и перезапустить", true) {
+                                match app_update::apply(url) {
+                                    Ok(()) => {}
+                                    Err(e) => self.app_update_err = Some(e),
+                                }
+                            }
+                        } else {
+                            ui.small("В релизе нет файла PS5MX.exe — откройте страницу релиза.");
+                            if outline_button(ui, "Открыть релиз на GitHub") {
+                                let _ = open::that(&info.release_url);
                             }
                         }
                     } else {
-                        ui.small("В релизе нет PS5MX.exe — скачайте вручную со страницы релизов.");
-                        ui.hyperlink_to("Открыть релиз", &info.release_url);
+                        ui.colored_label(OK, "У вас последняя версия.");
                     }
-                } else {
-                    ui.label("Установлена актуальная версия.");
+                    let notes = info.notes.trim();
+                    if !notes.is_empty() && notes.len() > 20 {
+                        ui.add_space(8.);
+                        ui.label(egui::RichText::new("Заметки к релизу").small().strong());
+                        egui::ScrollArea::vertical()
+                            .max_height(130.)
+                            .show(ui, |ui| ui.label(notes));
+                    }
                 }
-                if !info.notes.trim().is_empty() {
-                    ui.separator();
-                    ui.small("Что нового:");
-                    egui::ScrollArea::vertical()
-                        .max_height(120.)
-                        .show(ui, |ui| ui.label(&info.notes));
+                Some(Err(e)) => {
+                    ui.colored_label(ERR, e);
+                }
+                None => {
+                    ui.label(
+                        egui::RichText::new("Нажмите «Проверить обновления» или дождитесь автоматической проверки.")
+                            .small()
+                            .weak(),
+                    );
                 }
             }
-            Some(Err(e)) => {
-                ui.colored_label(ERR, e);
-            }
-            None => {}
-        }
-        ui.separator();
-        ui.small("Одновременно допускается только одна активная загрузка пакета на консоль.");
-        ui.separator();
-        ui.label("Разработчик: Максимов Д.А.");
-        ui.hyperlink_to("Telegram @dmitrymx", "https://t.me/dmitrymx");
-        ui.hyperlink_to("mxmvdev.ru", "https://mxmvdev.ru");
+        });
+        ui.add_space(12.);
+
+        card(16.).show(ui, |ui| {
+            section_heading(ui, "Разработчик", None);
+            ui.label(
+                egui::RichText::new("Максимов Д.А.")
+                    .size(16.)
+                    .strong(),
+            );
+            ui.add_space(10.);
+            ui.horizontal_wrapped(|ui| {
+                if outline_button(ui, "GitHub") {
+                    let _ = open::that(app_info::repo_url());
+                }
+                if outline_button(ui, "Релизы PS5MX.exe") {
+                    let _ = open::that(app_info::releases_url());
+                }
+                if outline_button(ui, "Telegram @dmitrymx") {
+                    let _ = open::that("https://t.me/dmitrymx");
+                }
+                if outline_button(ui, "mxmvdev.ru") {
+                    let _ = open::that("https://mxmvdev.ru");
+                }
+            });
+        });
+    }
+}
+
+fn window_icon() -> egui::IconData {
+    let img = image::load_from_memory(include_bytes!("../branding/icon.png"))
+        .expect("branding/icon.png");
+    let rgba = img.to_rgba8();
+    let (width, height) = rgba.dimensions();
+    egui::IconData {
+        rgba: rgba.into_raw(),
+        width,
+        height,
     }
 }
 
@@ -897,7 +994,8 @@ fn main() -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1180.0, 780.0])
             .with_min_inner_size([930., 610.])
-            .with_title("PS5MX"),
+            .with_title("PS5MX")
+            .with_icon(window_icon()),
         ..Default::default()
     };
     eframe::run_native(
