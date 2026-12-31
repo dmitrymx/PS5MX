@@ -1,0 +1,30 @@
+name: Ошибка
+description: Что-то пошло не так в PS5MX
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Версия PS5MX
+      placeholder: "0.4.3"
+    validations:
+      required: true
+  - type: input
+    id: ps5_fw
+    attributes:
+      label: Прошивка PS5 (если применимо)
+      placeholder: "14.42"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Шаги
+      description: Как воспроизвести. Без паролей и приватных IP, если возможно.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ожидали / получили
+    validations:
+      required: true

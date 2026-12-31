@@ -1,0 +1,9 @@
+/target/
+/dist/
+*.log
+/backup*/
+/backup-*/
+/_routerpulse-readme-ref.md
+*.ps5mx-*.part
+.DS_Store
+Thumbs.db
